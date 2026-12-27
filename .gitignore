@@ -1,0 +1,7 @@
+# Python's private copy of installed toolboxes (big, and anyone can recreate it)
+.venv/
+# Files Python creates automatically to run faster
+__pycache__/
+*.pyc
+# Mac system file
+.DS_Store
