@@ -1,7 +1,10 @@
 # Python's private copy of installed toolboxes (big, and anyone can recreate it)
 .venv/
+# Downloaded SEC filings saved on your Mac to make re-runs fast
+.cache/
 # Files Python creates automatically to run faster
 __pycache__/
 *.pyc
+.pytest_cache/
 # Mac system file
 .DS_Store

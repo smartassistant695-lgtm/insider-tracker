@@ -1,50 +1,85 @@
 # Insider Tracker
 
-A Python project that tracks when company insiders (CEOs, directors, big owners)
-buy or sell their own company's stock, using free public data from the SEC.
+Tracks when company insiders (CEOs, directors, big owners) **buy** their own
+company's stock, using free public SEC Form 4 filings. It finds:
 
-Built step by step while learning Python.
+- **Big buys:** open-market purchases above a dollar amount you choose
+- **Cluster buys:** two or more different insiders buying the same stock
+- **Draft Instagram captions** for any buy (always check the filing first!)
+- **Any company's** recent insider trades, by ticker
 
-## How to run it on a Mac
+It costs $0 to run. Not financial advice.
 
-Open the **Terminal** app and run these one at a time.
+## Set it up on a Mac (first time only)
 
-1. Download the project (only the first time):
+Open the **Terminal** app and run these one line at a time:
 
-   ```bash
-   git clone https://github.com/smartassistant695-lgtm/insider-tracker.git
-   cd insider-tracker
-   ```
+```bash
+git clone https://github.com/smartassistant695-lgtm/insider-tracker.git
+cd insider-tracker
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-2. Make a private Python space for this project and turn it on:
+If your Mac asks to install "developer tools", click Install, then run the line again.
 
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
+Then open **`settings.py`** and put your own name and email in `MY_IDENTITY`.
+The SEC blocks programs that don't say who they are.
 
-   You'll see `(.venv)` at the start of the line. Every time you open a new
-   Terminal window, `cd insider-tracker` and run `source .venv/bin/activate` again.
+## Run it
 
-3. Install the toolboxes the project needs:
+Every time you open a new Terminal window, first run:
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+cd insider-tracker
+source .venv/bin/activate
+```
 
-4. Open `step1_latest_filings.py` and put your own name and email in
-   `MY_IDENTITY` (the SEC requires it).
+Then pick one:
 
-5. Run it:
+| Command | What it does |
+| --- | --- |
+| `streamlit run app.py` | Opens the website in your browser |
+| `python3 tracker.py` | Big buys across all companies, in Terminal |
+| `python3 tracker.py TSLA` | Recent insider trades at one company |
+| `pytest` | Runs the tests (checks the maths is right) |
 
-   ```bash
-   python3 step1_latest_filings.py
-   ```
+The first scan of a day reads about 800 filings and takes a few minutes
+(the SEC allows ~10 downloads per second). After that it's saved on your Mac
+in a hidden `.cache` folder, so it's quick.
 
-## Steps
+To stop the website, click the Terminal window and press **Control + C**.
 
-| Step | File | What it adds |
-| --- | --- | --- |
-| 1 | `step1_latest_filings.py` | Lists a company's latest Form 4 filings |
+## How the code is organised
 
-Not financial advice. Data comes from public SEC filings.
+Read the files in this order. Every line has a comment explaining it.
+
+| File | What it does |
+| --- | --- |
+| `step1_latest_filings.py` | The simplest version: lists one company's Form 4s. Start here. |
+| `settings.py` | Your identity and the "big buy" size |
+| `insider/form4.py` | Reads one filing's XML and pulls out each trade |
+| `insider/sec.py` | Downloads from the SEC (with speed limit and saved copies) |
+| `insider/analysis.py` | Picks the interesting trades: big buys, clusters, post drafts |
+| `tracker.py` | The Terminal version |
+| `app.py` | The website version (Streamlit) |
+| `tests/` | Checks using two real filings saved in `tests/samples/` |
+
+## Things the tracker handles for you
+
+- **Only open-market buys (code P) count.** Awards, option exercises and
+  tax withholding are paperwork, not decisions.
+- **Pre-planned trades are flagged.** Trades under a "10b5-1 plan" were
+  scheduled months ahead, so they say much less.
+- **The same purchase reported twice is counted once.** For example, a
+  director and the fund he works for can both report one $8M buy.
+- **Private funds are skipped.** Companies with no real ticker ("NONE", "N/A")
+  aren't on the stock market.
+- **Late filings of old trades are skipped.** Trades over 30 days old aren't news.
+
+## Before you post anything
+
+1. Click **open** and check the numbers against the real filing.
+2. Never say "buy this". Report what happened.
+3. Keep "Not financial advice" in your bio and captions.
