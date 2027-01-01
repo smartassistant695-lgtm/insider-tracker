@@ -88,3 +88,33 @@ def test_post_draft_has_the_key_facts_and_disclaimer():
     assert "$200.00" in text
     assert "$200,000" in text
     assert "Not financial advice" in text
+
+
+def test_sections_from_real_job_titles():
+    from insider.analysis import section_for
+
+    def section(role):
+        return section_for(make_trade(role=role))
+
+    # These titles are copied from real filings.
+    assert section("CEO, Co-Founder, Director, 10% Owner") == "Top executives"
+    assert section("Director; CEO, Director") == "Top executives"
+    assert section("Chairman, President, and CEO, Director") == "Top executives"
+    assert section("Chief Technology Officer, Director") == "Top executives"
+    assert section("President, Director") == "Top executives"
+    assert section("Director, 10% Owner") == "Board directors"
+    assert section("Director") == "Board directors"
+    assert section("10% Owner") == "Big investors (10%+ owners)"
+    assert section("Vice President") == "Other insiders"   # a VP is not the President
+    assert section("VP") == "Other insiders"
+    assert section("See Explanation of Responses") == "Other insiders"
+
+
+def test_group_by_section_keeps_every_section():
+    from insider.analysis import SECTIONS, group_by_section
+
+    groups = group_by_section([make_trade(role="CEO"), make_trade(role="10% Owner")])
+    assert list(groups) == SECTIONS  # all sections, in order, even empty ones
+    assert len(groups["Top executives"]) == 1
+    assert len(groups["Big investors (10%+ owners)"]) == 1
+    assert groups["Board directors"] == []

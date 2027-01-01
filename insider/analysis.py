@@ -14,6 +14,7 @@
 # ============================================================
 
 import datetime
+import re  # "regular expressions": patterns for finding text
 
 # Trades older than this many days aren't news anymore. (Sometimes people
 # file very late, and a 2-year-old trade shows up in today's filings.)
@@ -35,6 +36,57 @@ def is_recent(trade, today=None):
         return False
     # Subtracting two dates gives a gap; .days is its length in days.
     return (today - trade_date).days <= MAX_AGE_DAYS
+
+
+# ---------- Sorting insiders into sections ----------
+
+# The sections, in the order they appear on the website.
+# Top executives come first: they know the most about the business.
+SECTIONS = [
+    "Top executives",
+    "Board directors",
+    "Big investors (10%+ owners)",
+    "Other insiders",
+]
+
+# Words in a job title that mean "top executive".
+# (Titles are messy, like "Chairman, President, and CEO", so we look for keywords.)
+TOP_EXECUTIVE_WORDS = {"CEO", "CFO", "COO", "CTO", "CHIEF", "PRESIDENT",
+                       "CHAIR", "CHAIRMAN", "CHAIRWOMAN", "CHAIRPERSON", "FOUNDER"}
+
+
+def section_for(trade):
+    """Decide which section a trade belongs in, based on the insider's role.
+
+    If someone is BOTH (say, CEO and Director), the higher section wins.
+    """
+    # We must compare WHOLE WORDS. Checking letters alone is a trap:
+    # "DIRECTOR" contains "CTO" (dire-CTO-r) and would count as a top executive!
+    # re.findall(r"[A-Z]+", ...) splits text into words made of letters:
+    #   "Co-Founder, Director" -> ["CO", "FOUNDER", "DIRECTOR"]
+    words = re.findall(r"[A-Z]+", trade["role"].upper())
+
+    # "Vice President" is not THE President, so drop the word after each "VICE".
+    # zip(words, [""] + words) pairs each word with the word before it.
+    words = [word for word, before in zip(words, [""] + words) if before != "VICE"]
+
+    # any(...) is True if at least one of the words is a top-executive word.
+    if any(word in TOP_EXECUTIVE_WORDS for word in words):
+        return "Top executives"
+    if "DIRECTOR" in words:
+        return "Board directors"
+    if "10% OWNER" in trade["role"].upper():
+        return "Big investors (10%+ owners)"
+    return "Other insiders"
+
+
+def group_by_section(trades):
+    """Return a dictionary: section name -> list of trades, in SECTIONS order."""
+    # Start every section with an empty list, so empty sections still exist.
+    groups = {name: [] for name in SECTIONS}
+    for trade in trades:
+        groups[section_for(trade)].append(trade)
+    return groups
 
 
 def is_open_market_buy(trade, today=None):

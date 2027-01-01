@@ -17,7 +17,8 @@ import threading        # lets visitors take turns (see shared_scans)
 import pandas as pd      # pandas makes tables ("DataFrames")
 import streamlit as st   # streamlit makes the web page
 
-from insider.analysis import big_buys, find_clusters, merge_duplicate_trades, money, post_draft
+from insider.analysis import (big_buys, find_clusters, group_by_section, merge_duplicate_trades,
+                              money, post_draft)
 from insider.sec import get_company_trades, get_recent_trades, get_ticker_to_cik
 import settings
 from settings import DAYS_TO_SCAN, MIN_BUY_VALUE
@@ -100,6 +101,15 @@ def trades_table(trades):
     )
 
 
+# A one-line explanation under each section heading.
+SECTION_NOTES = {
+    "Top executives": "CEOs, CFOs, presidents, chairs and founders. They know the business best.",
+    "Board directors": "Board members who oversee the company.",
+    "Big investors (10%+ owners)": "Funds and people who own at least 10% of the company.",
+    "Other insiders": "Vice presidents and other officers.",
+}
+
+
 # A switch across the top of the page. Unlike tabs, only the view you pick
 # runs, so looking up a company never waits for the big market scan.
 view = st.radio("View", ["Big buys (all companies)", "Look up a company"],
@@ -125,7 +135,15 @@ if view == "Big buys (all companies)":
 
     st.subheader(f"{len(buys)} big insider buys")
     if buys:
-        trades_table(buys)
+        # One section per kind of insider, each with its own table.
+        for section, section_buys in group_by_section(buys).items():
+            # .items() gives (key, value) pairs: here (section name, its trades).
+            st.markdown(f"#### {section} · {len(section_buys)}")
+            st.caption(SECTION_NOTES[section])
+            if section_buys:
+                trades_table(section_buys)
+            else:
+                st.write("None in this period.")
 
         st.subheader("Draft Instagram post")
         # A dropdown to pick which buy to write a post about.

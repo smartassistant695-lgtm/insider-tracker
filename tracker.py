@@ -11,7 +11,8 @@
 # For "python3 tracker.py TSLA", sys.argv is ["tracker.py", "TSLA"].
 import sys
 
-from insider.analysis import big_buys, find_clusters, merge_duplicate_trades, money, post_draft
+from insider.analysis import (big_buys, find_clusters, group_by_section, merge_duplicate_trades,
+                              money, post_draft)
 from insider.sec import SecError, get_company_trades, get_recent_trades, get_ticker_to_cik
 from settings import DAYS_TO_SCAN, MIN_BUY_VALUE
 
@@ -33,12 +34,16 @@ def scan_market():
     if not buys:
         print("None found. Try lowering MIN_BUY_VALUE in settings.py.")
 
-    for trade in buys:
-        planned = "  (pre-planned)" if trade["planned"] else ""
-        # :<6 means "pad to 6 characters wide", so the columns line up.
-        print(f"{trade['ticker']:<6} {money(trade['value']):>14}  "
-              f"{trade['insider']} ({trade['role']}){planned}")
-        print(f"       {trade['date']}  {trade['link']}")
+    for section, section_buys in group_by_section(buys).items():
+        if not section_buys:
+            continue  # skip empty sections
+        print(f"\n--- {section} ({len(section_buys)}) ---")
+        for trade in section_buys:
+            planned = "  (pre-planned)" if trade["planned"] else ""
+            # :<6 means "pad to 6 characters wide", so the columns line up.
+            print(f"{trade['ticker']:<6} {money(trade['value']):>14}  "
+                  f"{trade['insider']} ({trade['role']}){planned}")
+            print(f"       {trade['date']}  {trade['link']}")
 
     clusters = find_clusters(trades)
     print("\nCLUSTER BUYS (2+ different insiders buying the same stock)")
