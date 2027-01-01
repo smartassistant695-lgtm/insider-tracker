@@ -17,3 +17,18 @@ linkColor = "#B0E0E6"                  # links stay powder blue
 borderColor = "#2A3036"                # faint lines around boxes
 dataframeBorderColor = "#2A3036"       # faint lines in tables
 dataframeHeaderBackgroundColor = "#1C2024"
+
+# ---------- Accent red for TEXT ----------
+# The darker red above is hard to read as small text on black, so words and
+# numbers written in red (like :red[17] in app.py) use this brighter shade.
+redColor = "#D0654E"
+
+# ---------- Fonts ----------
+# Headings: Playfair Display, an elegant free serif from Google Fonts.
+# (We wanted "Coldiac", but it's a paid font that isn't licensed for websites.)
+headingFont = "Playfair Display:https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&display=swap"
+headingFontWeights = [800, 700, 700, 700, 700, 700]
+
+# Everything else: Streamlit's normal font, but bolder so it's easier to read.
+# 400 is normal, 500 is medium-bold. (Tables get bolder too.)
+baseFontWeight = 500

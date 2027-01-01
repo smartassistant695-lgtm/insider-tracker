@@ -32,6 +32,28 @@ try:
         settings.MY_IDENTITY = st.secrets["SEC_IDENTITY"]
 except Exception:
     pass  # no secrets file at all (normal on your Mac) -> use settings.py
+# A little extra styling that the colour settings can't do on their own.
+# CSS is the language websites use for looks. st.markdown(..., unsafe_allow_html=True)
+# lets us add some. Each rule is: WHICH THING { HOW IT LOOKS; }
+st.markdown(
+    """
+    <style>
+    /* A short red line under the big title */
+    h1::after {
+        content: ""; display: block; width: 72px; height: 4px;
+        margin-top: 12px; background: #A8442F; border-radius: 2px;
+    }
+    /* Full-height numbers in headings (Playfair's default "0" looks like an "o") */
+    h1, h2, h3, h4 { font-variant-numeric: lining-nums; }
+    /* A red bar on the left of each section heading */
+    h4 { border-left: 4px solid #A8442F; padding-left: 12px !important; }
+    /* Big numbers (like "Open-market buys") in red */
+    [data-testid="stMetricValue"] { color: #D0654E; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("Insider Tracker")
 st.caption("What company insiders are buying and selling, from public SEC Form 4 filings. "
            "Not financial advice.")
@@ -79,7 +101,9 @@ def load_company_trades(ticker):
     if ticker not in lookup:
         return None
     # Merge the same purchase reported by two filers, so nothing is counted twice.
-    return merge_duplicate_trades(get_company_trades(lookup[ticker]))
+    trades = merge_duplicate_trades(get_company_trades(lookup[ticker]))
+    # Newest first. "or ''" puts trades with no date at the end.
+    return sorted(trades, key=lambda t: t["date"] or "", reverse=True)
 
 
 def trades_table(trades):
@@ -133,12 +157,13 @@ if view == "Big buys (all companies)":
     if hide_planned:
         buys = [t for t in buys if not t["planned"]]
 
-    st.subheader(f"{len(buys)} big insider buys")
+    # :red[...] is Streamlit's way to colour words. It uses redColor from config.toml.
+    st.subheader(f":red[{len(buys)}] big insider buys")
     if buys:
         # One section per kind of insider, each with its own table.
         for section, section_buys in group_by_section(buys).items():
             # .items() gives (key, value) pairs: here (section name, its trades).
-            st.markdown(f"#### {section} · {len(section_buys)}")
+            st.markdown(f"#### {section} · :red[{len(section_buys)}]")
             st.caption(SECTION_NOTES[section])
             if section_buys:
                 trades_table(section_buys)
