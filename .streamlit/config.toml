@@ -1,4 +1,19 @@
 # Streamlit settings for this project
+
 [browser]
 # Don't send anonymous usage statistics to Streamlit
 gatherUsageStats = false
+
+# ---------- Colours ----------
+# Colours are written as "hex codes": # then 6 characters.
+# Pairs of characters are the amount of Red, Green and Blue (00 = none, FF = full).
+[theme]
+base = "dark"                          # start from Streamlit's dark look
+backgroundColor = "#121416"            # raven black: the page
+secondaryBackgroundColor = "#1C2024"   # slightly lighter black: boxes and inputs
+textColor = "#B0E0E6"                  # powder blue: all the writing
+primaryColor = "#A8442F"               # poopy red: the ACCENT (selected options, checkboxes)
+linkColor = "#B0E0E6"                  # links stay powder blue
+borderColor = "#2A3036"                # faint lines around boxes
+dataframeBorderColor = "#2A3036"       # faint lines in tables
+dataframeHeaderBackgroundColor = "#1C2024"
