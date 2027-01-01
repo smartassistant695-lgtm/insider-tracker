@@ -11,6 +11,9 @@
 # st.title(...), st.write(...) and so on each add something to the page.
 # ============================================================
 
+import datetime         # the current date and hour
+import threading        # lets visitors take turns (see shared_scans)
+
 import pandas as pd      # pandas makes tables ("DataFrames")
 import streamlit as st   # streamlit makes the web page
 
@@ -24,20 +27,34 @@ st.caption("What company insiders are buying and selling, from public SEC Form 4
            "Not financial advice.")
 
 
+# @st.cache_resource creates something ONCE and SHARES it with every visitor.
+# Here it's a dictionary where we keep finished scans, so the slow scan
+# happens once for everybody instead of once per visitor.
+@st.cache_resource
+def shared_scans():
+    # A Lock lets only one visitor run the scan at a time. If a second
+    # person arrives mid-scan, they wait for it instead of starting another.
+    return {"results": {}, "lock": threading.Lock()}
+
+
 def load_market_trades(days):
-    # st.session_state is a dictionary that survives while your browser tab
-    # is open. We keep the scan there so clicking around doesn't redo it.
-    key = f"market_trades_{days}"
-    if key not in st.session_state:
-        bar = st.progress(0.0, text="Reading filings...")
+    store = shared_scans()
+    # The key includes the date and hour, so a fresh scan happens every hour
+    # (only NEW filings are downloaded; older ones are saved on disk).
+    key = (days, datetime.datetime.now().strftime("%Y-%m-%d %H"))
 
-        # A function inside a function. It moves the progress bar.
-        def update(done, total):
-            bar.progress(done / total, text=f"Reading filings: {done}/{total}")
+    if key not in store["results"]:
+        with store["lock"]:  # wait here if someone else is scanning
+            if key not in store["results"]:  # maybe they just finished it for us
+                bar = st.progress(0.0, text="Reading today's insider filings...")
 
-        st.session_state[key] = get_recent_trades(days, on_progress=update)
-        bar.empty()  # hide the bar when finished
-    return st.session_state[key]
+                # A function inside a function. It moves the progress bar.
+                def update(done, total):
+                    bar.progress(done / total, text=f"Reading filings: {done}/{total}")
+
+                store["results"][key] = get_recent_trades(days, on_progress=update)
+                bar.empty()  # hide the bar when finished
+    return store["results"][key]
 
 
 # @st.cache_data remembers a function's answer for a while (ttl = seconds),
@@ -70,16 +87,18 @@ def trades_table(trades):
     )
 
 
-# Two tabs across the top of the page.
-market_tab, company_tab = st.tabs(["Big buys (all companies)", "Look up a company"])
+# A switch across the top of the page. Unlike tabs, only the view you pick
+# runs, so looking up a company never waits for the big market scan.
+view = st.radio("View", ["Big buys (all companies)", "Look up a company"],
+                horizontal=True, label_visibility="collapsed")
 
-with market_tab:
-    # "with" puts everything indented below it inside this tab.
+if view == "Big buys (all companies)":
     col1, col2 = st.columns(2)
     days = col1.number_input("Trading days to scan", 1, 5, DAYS_TO_SCAN)
     min_value = col2.number_input("Minimum buy size ($)", 0, 100_000_000, MIN_BUY_VALUE, step=25_000)
     hide_planned = st.checkbox("Hide pre-planned (10b5-1) trades", value=True)
-    st.caption("The first scan of a day reads ~800 filings and takes a few minutes. After that it's fast.")
+    st.caption("The first scan each day reads ~800 SEC filings and takes a few minutes. "
+               "After that it's fast for everyone.")
 
     trades = load_market_trades(days)
     buys = big_buys(trades, min_value)
@@ -114,7 +133,7 @@ with market_tab:
     else:
         st.info("No cluster buys in this period.")
 
-with company_tab:
+else:
     ticker = st.text_input("Ticker", placeholder="e.g. TSLA").strip().upper()
     if ticker:
         company_trades = load_company_trades(ticker)
