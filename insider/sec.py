@@ -21,7 +21,7 @@ from pathlib import Path  # handles file and folder paths
 import requests   # downloads web pages (installed with pip)
 
 from insider.form4 import extract_xml, parse_form4
-from settings import MY_IDENTITY
+import settings  # we read settings.MY_IDENTITY each time, so the website can set it
 
 CACHE_FOLDER = Path(".cache")
 SECONDS_BETWEEN_REQUESTS = 0.12  # about 8 per second, safely under the limit of 10
@@ -31,13 +31,20 @@ SECONDS_BETWEEN_REQUESTS = 0.12  # about 8 per second, safely under the limit of
 _last_request_time = 0.0
 
 
+class SecError(Exception):
+    """Our own kind of error, with a message a human can act on.
+    (A CLASS is a blueprint. This one says: "SecError is a kind of Exception".)"""
+
+
 def check_identity():
-    """Stop with a clear message if settings.py still has the example identity."""
-    if "example.com" in MY_IDENTITY or "@" not in MY_IDENTITY:
-        # "raise" stops the program with an error message.
-        raise SystemExit(
-            "Open settings.py and put your own name and email in MY_IDENTITY first. "
-            "The SEC blocks programs that don't say who they are."
+    """Stop with a clear message if no real identity has been set."""
+    identity = settings.MY_IDENTITY
+    if "example.com" in identity or "@" not in identity:
+        # "raise" stops what's happening and reports the error.
+        raise SecError(
+            "No identity set. On your Mac: put your name and email in MY_IDENTITY in settings.py. "
+            'On Streamlit Cloud: add SEC_IDENTITY = "Your Name you@email.com" under '
+            "the app's Settings -> Secrets. The SEC blocks programs that don't say who they are."
         )
 
 
@@ -58,7 +65,7 @@ def download(url, use_cache=True):
         time.sleep(wait)
     _last_request_time = time.time()
 
-    response = requests.get(url, headers={"User-Agent": MY_IDENTITY}, timeout=30)
+    response = requests.get(url, headers={"User-Agent": settings.MY_IDENTITY}, timeout=30)
     if response.status_code == 404:
         return None
     # For files that don't exist (like the list for a holiday), the SEC
@@ -66,6 +73,12 @@ def download(url, use_cache=True):
     # "doesn't exist". (A REAL block looks different, and still raises an error below.)
     if response.status_code == 403 and "<Code>AccessDenied</Code>" in response.text:
         return None
+    # Any other 403 means the SEC refused us, usually because of a missing or fake identity.
+    if response.status_code == 403:
+        raise SecError(
+            "The SEC refused the download (error 403). Check that your identity "
+            "is a real name and email."
+        )
     response.raise_for_status()
 
     if use_cache:

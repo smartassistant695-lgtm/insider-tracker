@@ -19,9 +19,18 @@ import streamlit as st   # streamlit makes the web page
 
 from insider.analysis import big_buys, find_clusters, merge_duplicate_trades, money, post_draft
 from insider.sec import get_company_trades, get_recent_trades, get_ticker_to_cik
+import settings
 from settings import DAYS_TO_SCAN, MIN_BUY_VALUE
 
 st.set_page_config(page_title="Insider Tracker", page_icon="📈", layout="wide")
+
+# On Streamlit Cloud, your name and email live in the app's "Secrets" box
+# (so they're not in the public code). st.secrets reads them.
+try:
+    if "SEC_IDENTITY" in st.secrets:
+        settings.MY_IDENTITY = st.secrets["SEC_IDENTITY"]
+except Exception:
+    pass  # no secrets file at all (normal on your Mac) -> use settings.py
 st.title("Insider Tracker")
 st.caption("What company insiders are buying and selling, from public SEC Form 4 filings. "
            "Not financial advice.")
@@ -52,8 +61,12 @@ def load_market_trades(days):
                 def update(done, total):
                     bar.progress(done / total, text=f"Reading filings: {done}/{total}")
 
-                store["results"][key] = get_recent_trades(days, on_progress=update)
-                bar.empty()  # hide the bar when finished
+                # "finally" runs whether the scan worked or failed,
+                # so the bar always disappears.
+                try:
+                    store["results"][key] = get_recent_trades(days, on_progress=update)
+                finally:
+                    bar.empty()
     return store["results"][key]
 
 
@@ -100,7 +113,12 @@ if view == "Big buys (all companies)":
     st.caption("The first scan each day reads ~800 SEC filings and takes a few minutes. "
                "After that it's fast for everyone.")
 
-    trades = load_market_trades(days)
+    # If anything goes wrong, show the reason on the page instead of a blank screen.
+    try:
+        trades = load_market_trades(days)
+    except Exception as error:
+        st.error(f"Couldn't load the filings. {error}")
+        st.stop()  # stop drawing the rest of the page
     buys = big_buys(trades, min_value)
     if hide_planned:
         buys = [t for t in buys if not t["planned"]]
@@ -136,7 +154,11 @@ if view == "Big buys (all companies)":
 else:
     ticker = st.text_input("Ticker", placeholder="e.g. TSLA").strip().upper()
     if ticker:
-        company_trades = load_company_trades(ticker)
+        try:
+            company_trades = load_company_trades(ticker)
+        except Exception as error:
+            st.error(f"Couldn't load the filings. {error}")
+            st.stop()
         if company_trades is None:
             st.error(f"Couldn't find {ticker}. Check the spelling.")
         elif not company_trades:

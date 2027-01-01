@@ -12,7 +12,7 @@
 import sys
 
 from insider.analysis import big_buys, find_clusters, merge_duplicate_trades, money, post_draft
-from insider.sec import get_company_trades, get_recent_trades, get_ticker_to_cik
+from insider.sec import SecError, get_company_trades, get_recent_trades, get_ticker_to_cik
 from settings import DAYS_TO_SCAN, MIN_BUY_VALUE
 
 
@@ -77,7 +77,11 @@ def show_company(ticker):
 # This line means: only run the code below when THIS file is run directly
 # (python3 tracker.py), not when another file imports it.
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        show_company(sys.argv[1])
-    else:
-        scan_market()
+    # try/except catches our SecError and prints just the helpful message.
+    try:
+        if len(sys.argv) > 1:
+            show_company(sys.argv[1])
+        else:
+            scan_market()
+    except SecError as error:
+        print(f"\nProblem: {error}")
